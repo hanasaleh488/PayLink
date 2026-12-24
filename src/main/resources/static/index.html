@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayLink</title>
+<style>
+  :root { --ink:#14213d; --muted:#5b6478; --line:#d9deea; --bg:#f4f6fb; --card:#fff; --brand:#0b6e4f; --bad:#a4262c; --wait:#8a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--ink); color:#fff; padding:14px 20px; display:flex; gap:16px; align-items:center; }
+  header strong { font-size:20px; margin-right:auto; }
+  header a { color:#cfe; }
+  main { max-width:980px; margin:20px auto; padding:0 16px; display:grid; gap:16px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; overflow-x:auto; }
+  h2 { margin:0 0 12px; font-size:18px; }
+  form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+  label { display:grid; gap:4px; font-size:14px; color:var(--muted); flex:1 1 180px; }
+  input,select { font:inherit; padding:9px; border:1px solid #aab2c5; border-radius:6px; width:100%; background:#fff; color:var(--ink); }
+  button { font:inherit; padding:9px 16px; border:0; border-radius:6px; background:var(--brand); color:#fff; cursor:pointer; }
+  button.plain { background:#e6eaf3; color:var(--ink); }
+  button:disabled { opacity:.5; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  .money { font-size:26px; font-weight:600; }
+  .row { display:flex; gap:32px; flex-wrap:wrap; }
+  .muted { color:var(--muted); font-size:14px; }
+  .COMPLETED { color:var(--brand); font-weight:600; } .REJECTED,.REFUNDED,.FAILED { color:var(--bad); font-weight:600; }
+  .UNKNOWN,.SENT_TO_BILLER { color:var(--wait); font-weight:600; }
+  #message { position:sticky; top:8px; z-index:2; padding:12px 16px; border-radius:8px; background:var(--ink); color:#fff; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header><strong>PayLink</strong><span id="who"></span><a href="docs.html">API</a><button id="logout" class="plain" hidden>Log out</button></header>
+<main>
+  <div id="message" role="status" hidden></div>
+
+  <section id="loginBox">
+    <h2>Log in</h2>
+    <form id="login">
+      <label>Email <input name="email" type="email" required autocomplete="username"></label>
+      <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+      <button>Log in</button>
+    </form>
+    <p class="muted">Demo accounts are listed in README.md.</p>
+  </section>
+
+  <section class="customer agent" hidden>
+    <h2>Wallet</h2>
+    <div class="row">
+      <div><div class="muted">Available</div><div class="money" id="available"></div></div>
+      <div><div class="muted">Held</div><div class="money" id="held"></div></div>
+      <form id="topup"><label>Top up by card (simulated), EGP <input name="amount" type="number" min="1" step="0.01" value="500" required></label><button>Top up</button></form>
+    </div>
+  </section>
+
+  <section class="customer agent" hidden>
+    <h2>Pay a bill</h2>
+    <form id="pay">
+      <label class="agent">Customer email <input name="customerEmail" type="email"></label>
+      <label>Service <select name="serviceId" required></select></label>
+      <label><span id="inputLabel">Reference</span> <input name="billReference" required></label>
+      <label>Amount, EGP <input name="amount" type="number" min="0.01" step="0.01"></label>
+      <button type="button" class="plain customer" id="inquire">Show bill</button>
+      <button id="payButton">Pay</button>
+    </form>
+    <p id="quote" class="muted"></p>
+  </section>
+
+  <section class="customer" hidden>
+    <h2>My payments</h2>
+    <table><thead><tr><th>Reference</th><th>Amount</th><th>Fee</th><th>Status</th><th>Details</th><th></th></tr></thead><tbody id="payments"></tbody></table>
+  </section>
+
+  <section class="support" hidden>
+    <h2>Find a payment</h2>
+    <form id="find"><label>Payment reference <input name="reference" required placeholder="PL-..."></label><button>Find</button></form>
+    <table><tbody id="history"></tbody></table>
+  </section>
+
+  <section class="support" hidden>
+    <h2>Open refund requests</h2>
+    <table><tbody id="refunds"></tbody></table>
+  </section>
+
+  <section class="support" hidden>
+    <h2>Reconciliation</h2>
+    <form id="fetchFile">
+      <label>Biller <select name="biller"><option>ELECTROCO</option><option>AQUACO</option><option>TOPUPNET</option></select></label>
+      <label>Date <input name="date" type="date" required></label><button>Fetch settlement file</button>
+    </form>
+    <table><tbody id="reports"></tbody></table>
+  </section>
+
+  <section class="admin" hidden>
+    <h2>Today</h2>
+    <div class="row" id="totals"></div>
+    <table><thead><tr><th>Biller</th><th>Payments</th><th>Completed</th><th>Failed</th><th>Open</th></tr></thead><tbody id="perBiller"></tbody></table>
+  </section>
+
+  <section class="admin" hidden>
+    <h2>Settings</h2>
+    <table><tbody id="settings"></tbody></table>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = null, me = null, services = [], timer = null, attempt = null;
+
+function say(text) { $('message').textContent = text; $('message').hidden = !text; }
+
+async function api(method, path, body) {
+  const response = await fetch(path, { method,
+    headers: { ...(token && { Authorization: 'Bearer ' + token }), ...(body && { 'Content-Type': 'application/json' }) },
+    body: body && JSON.stringify(body) });
+  const data = response.status === 204 ? null : await response.json().catch(() => null);
+  // 422 with a status field is a rejected payment, which is a normal answer.
+  if (!response.ok && !(data && data.reference)) throw new Error(data ? [].concat(data.message).join('. ') : 'HTTP ' + response.status);
+  return data;
+}
+/** textContent keeps text from the server from being read as HTML. */
+function row(...cells) {
+  const tr = document.createElement('tr');
+  for (const cell of cells) { const td = document.createElement('td'); cell instanceof Node ? td.append(cell) : td.textContent = cell ?? ''; tr.append(td); }
+  return tr;
+}
+function button(text, action) { const b = document.createElement('button'); b.className = 'plain'; b.textContent = text; b.onclick = guard(action); return b; }
+function status(value) { const s = document.createElement('span'); s.className = value; s.textContent = value; return s; }
+const egp = value => Number(value).toFixed(2);
+const values = form => Object.fromEntries(new FormData(form));
+const guard = action => async event => { event?.preventDefault?.(); try { await action(event); } catch (error) { say(error.message); } };
+const on = (id, action) => $(id).addEventListener('submit', guard(action));
+
+on('login', async e => {
+  token = (await api('POST', '/api/users/login', values(e.target))).token;
+  me = await api('GET', '/api/users/me');
+  e.target.reset(); say('');
+  $('who').textContent = me.fullName + ' (' + me.role.toLowerCase() + ')';
+  $('loginBox').hidden = true; $('logout').hidden = false;
+  const role = me.role.toLowerCase();
+  document.querySelectorAll('.customer,.agent,.support,.admin').forEach(el =>
+    el.hidden = !(el.classList.contains(role) || (role === 'admin' && el.classList.contains('support'))));
+  if (role === 'customer' || role === 'agent') await loadServices();
+  await refresh();
+  timer = setInterval(() => refresh().catch(() => {}), 4000);
+});
+$('logout').onclick = () => { clearInterval(timer); location.reload(); };
+
+async function loadServices() {
+  const select = document.querySelector('#pay select'); services = []; select.replaceChildren();
+  for (const biller of await api('GET', '/api/billers')) {
+    if (biller.status !== 'ACTIVE') continue;
+    for (const s of await api('GET', `/api/billers/${biller.billerId}/services`)) if (s.status === 'ACTIVE') {
+      services.push(s); select.append(new Option(`${s.name} (${biller.name})`, s.serviceId));
+    }
+  }
+  select.onchange = () => { $('inputLabel').textContent = services.find(s => s.serviceId == select.value)?.inputLabel; };
+  select.onchange();
+}
+
+async function refresh() {
+  if (me.role === 'CUSTOMER' || me.role === 'AGENT') {
+    const wallet = await api('GET', '/api/wallet');
+    $('available').textContent = egp(wallet.available) + ' EGP'; $('held').textContent = egp(wallet.held) + ' EGP';
+  }
+  if (me.role === 'CUSTOMER') {
+    $('payments').replaceChildren(...(await api('GET', '/api/payments')).map(p => row(p.reference, egp(p.amount), egp(p.fee), status(p.status), p.message,
+      p.status === 'COMPLETED' ? button('Refund', async () => {
+        const reason = prompt('Why do you want a refund?'); if (!reason) return;
+        await api('POST', `/api/payments/${p.paymentId}/refund-requests`, { reason }); say('Your request was sent to support.'); }) : '')));
+  }
+  if (me.role === 'SUPPORT' || me.role === 'ADMIN') {
+    $('refunds').replaceChildren(...(await api('GET', '/api/support/refund-requests')).map(r => row('Payment ' + r.paymentId, r.reason,
+      button('Approve', () => decide(r, 'approve')), button('Reject', () => decide(r, 'reject')))));
+    $('reports').replaceChildren(...(await api('GET', '/api/support/reconciliation')).map(f => row(f.billerCode, f.businessDate, f.status,
+      button('Show result', async () => { const report = await api('GET', '/api/support/reconciliation/' + f.reportId);
+        say(`${report.needsReview} to review. ` + (Object.entries(report.totals).map(([k, v]) => k + ': ' + v).join(', ') || 'The file has no payments.')); }))));
+  }
+  if (me.role === 'ADMIN') {
+    const report = await api('GET', '/api/admin/reports/daily');
+    $('totals').replaceChildren(...[['Completed', report.completedPayments], ['Paid to billers', egp(report.paidToBillers) + ' EGP'],
+      ['Fees earned', egp(report.feesEarned) + ' EGP'], ['Commissions', egp(report.commissionsPaid) + ' EGP']].map(([name, value]) => {
+        const box = document.createElement('div'), label = document.createElement('div'), number = document.createElement('div');
+        label.className = 'muted'; label.textContent = name; number.className = 'money'; number.textContent = value; box.append(label, number); return box; }));
+    $('perBiller').replaceChildren(...report.perBiller.map(b => row(b.biller, b.payments, b.completed, b.failed, b.open)));
+    $('settings').replaceChildren(...(await api('GET', '/api/admin/settings')).map(s => row(s.settingKey, s.settingValue, button('Change', async () => {
+      const value = prompt(s.settingKey, s.settingValue); if (value === null) return;
+      await api('PUT', '/api/admin/settings/' + s.settingKey, { value }); say('Saved.'); await refresh(); }))));
+  }
+}
+async function decide(request, decision) { await api('POST', `/api/support/refund-requests/${request.refundRequestId}/${decision}`); say('Done.'); await refresh(); }
+
+on('topup', async e => { await api('POST', '/api/wallet/topups', { ...values(e.target), cardToken: 'tok_demo', idempotencyKey: crypto.randomUUID?.() ?? String(Math.random()) }); say('Wallet topped up.'); await refresh(); });
+
+$('inquire').onclick = guard(async () => {
+  const form = $('pay'), v = values(form);
+  const bill = await api('POST', '/api/bills/inquiry', { serviceId: v.serviceId, billReference: v.billReference, amount: v.amount || null });
+  form.elements.amount.value = egp(bill.amount);
+  $('quote').textContent = `${bill.customerName}: ${egp(bill.amount)} EGP + fee ${egp(bill.fee)} EGP = ${egp(bill.total)} EGP`;
+});
+
+on('pay', async e => {
+  const v = values(e.target); if (!v.amount) throw new Error('Enter an amount or press "Show bill" first.');
+  if (me.role === 'CUSTOMER') delete v.customerEmail;
+  // The key stays the same until the server answers, so pressing Pay again after a network error cannot pay twice.
+  const content = JSON.stringify(v);
+  if (!attempt || attempt.content !== content) attempt = { content, key: crypto.randomUUID?.() ?? Date.now() + '-' + Math.random() };
+  $('payButton').disabled = true;
+  try {
+    const payment = await api('POST', me.role === 'AGENT' ? '/api/agent/payments' : '/api/payments', { ...v, idempotencyKey: attempt.key });
+    attempt = null; $('quote').textContent = ''; say(payment.message + ' (' + payment.reference + ')');
+  } finally { $('payButton').disabled = false; }
+  await refresh();
+});
+
+on('find', async e => {
+  const d = await api('GET', '/api/support/payments/' + encodeURIComponent(values(e.target).reference.trim()));
+  $('history').replaceChildren(row(status(d.payment.status), egp(d.payment.totalAmount) + ' EGP', d.payment.message, 'Customer ' + d.customerId),
+    ...d.history.map(h => row(h.toStatus, new Date(h.createdAt).toLocaleString(), h.detail, h.actor)));
+});
+on('fetchFile', async e => { const v = values(e.target); await api('POST', `/api/support/reconciliation/${v.biller}/fetch?date=${v.date}`); say('File received. The result appears in a moment.'); await refresh(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+# Starts everything: docker compose up --build
+# The default passwords are for a local machine only. Put your own values in a file named .env (see .env.example).
+name: paylink
+
+x-app: &app
+  image: paylink-app:${TAG:-latest}
+  restart: unless-stopped
+
+x-app-environment: &app-environment
+  SPRING_PROFILES_ACTIVE: rabbit
+  DB_URL: jdbc:postgresql://postgres:5432/paylink?currentSchema=paylink
+  DB_USER: paylink
+  DB_PASSWORD: ${DB_PASSWORD:-local-db-password}
+  RABBIT_HOST: rabbitmq
+  RABBIT_USER: paylink
+  RABBIT_PASSWORD: ${RABBIT_PASSWORD:-local-rabbit-password}
+  JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me-0123456789abcdef}
+  ELECTROCO_SECRET: ${ELECTROCO_SECRET:-electroco-dev-secret}
+  TOPUPNET_SECRET: ${TOPUPNET_SECRET:-topupnet-dev-secret}
+  ELECTROCO_API_VERSION: ${ELECTROCO_API_VERSION:-v2}
+  MOCKS_URL: http://mock-billers:9090
+  PUBLIC_URL: http://app:8080
+  DEMO_DATA: "false"
+  WORKER_PAYMENTS: "false"
+  WORKER_NOTIFICATIONS: "false"
+  WORKER_RECONCILIATION: "false"
+
+# The images have no curl, so bash asks for the health page itself.
+x-app-healthcheck: &app-healthcheck
+  test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080; printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3; grep -q '\"UP\"' <&3"]
+  interval: 5s
+  timeout: 5s
+  retries: 12
+  start_period: 60s
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: paylink
+      POSTGRES_USER: paylink
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-db-password}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "paylink", "-d", "paylink"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: paylink
+      RABBITMQ_DEFAULT_PASS: ${RABBIT_PASSWORD:-local-rabbit-password}
+    ports:
+      - "127.0.0.1:15672:15672" # management page
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+
+  mock-billers:
+    image: paylink-mock-billers:${TAG:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile.mock-billers
+    environment:
+      ELECTROCO_SECRET: ${ELECTROCO_SECRET:-electroco-dev-secret}
+      TOPUPNET_SECRET: ${TOPUPNET_SECRET:-topupnet-dev-secret}
+    ports:
+      - "127.0.0.1:9090:9090" # so you can make a biller fail during a demo
+    restart: unless-stopped
+
+  # REST API, payment recovery and outbox relay
+  app:
+    <<: *app
+    build: .
+    environment:
+      <<: *app-environment
+      WORKER_PAYMENTS: "true"
+      DEMO_DATA: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      mock-billers: { condition: service_started }
+    healthcheck: *app-healthcheck
+
+  # Reads payment events from RabbitMQ and sends SMS and push messages
+  notification-worker:
+    <<: *app
+    environment:
+      <<: *app-environment
+      WORKER_NOTIFICATIONS: "true"
+    depends_on:
+      app: { condition: service_healthy }
+    healthcheck: *app-healthcheck
+
+  # Fetches settlement files at night and compares them
+  reconciliation-worker:
+    <<: *app
+    environment:
+      <<: *app-environment
+      WORKER_RECONCILIATION: "true"
+    depends_on:
+      app: { condition: service_healthy }
+    healthcheck: *app-healthcheck
+
+volumes:
+  postgres-data:

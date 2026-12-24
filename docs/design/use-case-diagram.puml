@@ -1,0 +1,69 @@
+@startuml
+title PayLink - Use cases
+left to right direction
+
+actor Customer
+actor Agent
+actor "Support employee" as Support
+actor Admin
+actor "Biller" as Biller <<system>>
+actor "Message provider" as Provider <<system>>
+
+rectangle PayLink {
+  usecase "Register and log in" as Login
+  usecase "View balance and history" as Wallet
+  usecase "Top up wallet" as TopUp
+  usecase "Inquire bill" as Inquire
+  usecase "Pay bill" as Pay
+  usecase "Request refund" as Refund
+
+  usecase "Check limits and fraud rules" as Check
+  usecase "Hold funds" as Hold
+  usecase "Release held funds" as Release
+
+  usecase "Pay for a customer" as AgentPay
+  usecase "Top up a customer's wallet" as AgentTopUp
+  usecase "View commissions" as Commission
+
+  usecase "Search payment" as Search
+  usecase "Block or unblock account" as Block
+  usecase "Decide refund request" as Decide
+  usecase "Reconcile settlement file" as Reconcile
+
+  usecase "Manage billers and services" as Catalog
+  usecase "Manage fees, limits, promotions" as Fees
+  usecase "Verify customer" as Verify
+  usecase "View daily report and audit log" as Report
+
+  usecase "Notify customer" as Notify
+}
+
+Customer --> Login
+Customer --> Wallet
+Customer --> TopUp
+Customer --> Inquire
+Customer --> Pay
+Customer --> Refund
+Agent --> AgentPay
+Agent --> AgentTopUp
+Agent --> Commission
+Support --> Search
+Support --> Block
+Support --> Decide
+Support --> Reconcile
+Admin --> Catalog
+Admin --> Fees
+Admin --> Verify
+Admin --> Report
+
+Pay ..> Check : <<include>>
+Pay ..> Hold : <<include>>
+Release ..> Pay : <<extend>>\nbiller refuses
+AgentPay ..> Pay : <<include>>
+Notify ..> Pay : <<extend>>\npayment changes state
+
+Inquire --> Biller
+Pay --> Biller
+Reconcile --> Biller
+Notify --> Provider
+@enduml

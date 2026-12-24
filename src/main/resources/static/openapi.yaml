@@ -1,0 +1,2114 @@
+openapi: 3.0.3
+info:
+  title: PayLink API
+  version: 1.0.0
+  description: 'Log in at /api/users/login and send the token as "Authorization: Bearer <token>". All amounts are in EGP.'
+servers:
+- url: /
+security:
+- token: []
+paths:
+  /api/users/register:
+    post:
+      tags:
+      - Accounts
+      summary: Register as a customer
+      operationId: post_api_users_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      security: []
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/users/login:
+    post:
+      tags:
+      - Accounts
+      summary: Log in and get a token
+      operationId: post_api_users_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/users/me:
+    get:
+      tags:
+      - Accounts
+      summary: The logged-in user
+      operationId: get_api_users_me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/wallet:
+    get:
+      tags:
+      - Wallet
+      summary: Available and held balance
+      operationId: get_api_wallet
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletBalance'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/wallet/transactions:
+    get:
+      tags:
+      - Wallet
+      summary: Last 200 ledger entries
+      operationId: get_api_wallet_transactions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LedgerEntry'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/wallet/topups:
+    post:
+      tags:
+      - Wallet
+      summary: Top up by card (simulated)
+      operationId: post_api_wallet_topups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopUpRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletBalance'
+        '422':
+          description: Card declined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Key used for another request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/billers:
+    get:
+      tags:
+      - Biller catalog
+      summary: All billers
+      operationId: get_api_billers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Biller'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    post:
+      tags:
+      - Biller catalog
+      summary: Add a biller (admin)
+      operationId: post_api_billers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBillerRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Biller'
+        '409':
+          description: Already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/billers/{billerId}:
+    get:
+      tags:
+      - Biller catalog
+      summary: One biller
+      operationId: get_api_billers_billerId
+      parameters:
+      - name: billerId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Biller'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    put:
+      tags:
+      - Biller catalog
+      summary: Edit or disable a biller (admin)
+      operationId: put_api_billers_billerId
+      parameters:
+      - name: billerId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBillerRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Biller'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/billers/{billerId}/services:
+    get:
+      tags:
+      - Biller catalog
+      summary: Services and the input each one needs
+      operationId: get_api_billers_billerId_services
+      parameters:
+      - name: billerId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Service'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    post:
+      tags:
+      - Biller catalog
+      summary: Add a service (admin)
+      operationId: post_api_billers_billerId_services
+      parameters:
+      - name: billerId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/billers/services/{serviceId}:
+    get:
+      tags:
+      - Biller catalog
+      summary: One service
+      operationId: get_api_billers_services_serviceId
+      parameters:
+      - name: serviceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    put:
+      tags:
+      - Biller catalog
+      summary: Edit or disable a service (admin)
+      operationId: put_api_billers_services_serviceId
+      parameters:
+      - name: serviceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/bills/inquiry:
+    post:
+      tags:
+      - Payments
+      summary: Amount, fee and total before paying
+      operationId: post_api_bills_inquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillInquiryRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillQuote'
+        '404':
+          description: Unknown customer at the biller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: Biller is not answering
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/payments:
+    post:
+      tags:
+      - Payments
+      summary: Pay a bill from the wallet
+      operationId: post_api_payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '202':
+          description: Being processed, money is held
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '422':
+          description: Rejected by limits, fraud checks or balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '409':
+          description: Key used for another request, or service not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    get:
+      tags:
+      - Payments
+      summary: My last 100 payments
+      operationId: get_api_payments
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/payments/{paymentId}:
+    get:
+      tags:
+      - Payments
+      summary: One of my payments
+      operationId: get_api_payments_paymentId
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/payments/{paymentId}/refund-requests:
+    post:
+      tags:
+      - Payments
+      summary: Ask for a refund of a completed payment
+      operationId: post_api_payments_paymentId_refund_requests
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundRequest'
+        '409':
+          description: Not completed, or already requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/customer/notifications:
+    get:
+      tags:
+      - Accounts
+      summary: My last 100 messages
+      operationId: get_api_customer_notifications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/agent/payments:
+    post:
+      tags:
+      - Agent
+      summary: Pay for a customer from the agent's wallet
+      operationId: post_api_agent_payments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentPaymentRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '202':
+          description: Being processed, money is held
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '422':
+          description: Rejected by limits, fraud checks or balance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '409':
+          description: Key used for another request, or service not available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/agent/wallet-topups:
+    post:
+      tags:
+      - Agent
+      summary: Top up a customer's wallet against cash
+      operationId: post_api_agent_wallet_topups
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentTopUpRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalletBalance'
+        '422':
+          description: Agent balance too low
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/agent/commissions:
+    get:
+      tags:
+      - Agent
+      summary: My commissions
+      operationId: get_api_agent_commissions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Commission'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/callbacks/topupnet:
+    post:
+      tags:
+      - Biller callbacks
+      summary: Final result from TopUpNet
+      operationId: post_api_callbacks_topupnet
+      parameters:
+      - name: X-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+        description: HMAC-SHA256 of the body, in hex
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopUpNetCallback'
+      security: []
+      responses:
+        '200':
+          description: OK
+        '401':
+          description: Invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Unknown payment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/support/payments/{reference}:
+    get:
+      tags:
+      - Support
+      summary: A payment with its full history
+      operationId: get_api_support_payments_reference
+      parameters:
+      - name: reference
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentDetails'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/accounts/{userId}/block:
+    post:
+      tags:
+      - Support
+      summary: Block an account
+      operationId: post_api_support_accounts_userId_block
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FraudBlock'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/accounts/{userId}/unblock:
+    post:
+      tags:
+      - Support
+      summary: Unblock an account
+      operationId: post_api_support_accounts_userId_unblock
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: OK
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/refund-requests:
+    get:
+      tags:
+      - Support
+      summary: Open refund requests
+      operationId: get_api_support_refund_requests
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RefundRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/refund-requests/{id}/approve:
+    post:
+      tags:
+      - Support
+      summary: Approve a refund request
+      operationId: post_api_support_refund_requests_id_approve
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundRequest'
+        '409':
+          description: Already decided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/refund-requests/{id}/reject:
+    post:
+      tags:
+      - Support
+      summary: Reject a refund request
+      operationId: post_api_support_refund_requests_id_reject
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundRequest'
+        '409':
+          description: Already decided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/reconciliation:
+    get:
+      tags:
+      - Support
+      summary: Last 50 reports
+      operationId: get_api_support_reconciliation
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReconciliationFile'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/reconciliation/{reportId}:
+    get:
+      tags:
+      - Support
+      summary: One report with all differences
+      operationId: get_api_support_reconciliation_reportId
+      parameters:
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/reconciliation/{billerCode}/{date}:
+    post:
+      tags:
+      - Support
+      summary: Upload a settlement file
+      operationId: post_api_support_reconciliation_billerCode_date
+      parameters:
+      - name: billerCode
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/support/reconciliation/{billerCode}/fetch:
+    post:
+      tags:
+      - Support
+      summary: Fetch a settlement file from the biller now
+      operationId: post_api_support_reconciliation_billerCode_fetch
+      parameters:
+      - name: billerCode
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/users:
+    post:
+      tags:
+      - Admin
+      summary: Create an agent, support or admin account
+      operationId: post_api_admin_users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStaffRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/users/{userId}/verify:
+    post:
+      tags:
+      - Admin
+      summary: Verify a customer, which raises the limits
+      operationId: post_api_admin_users_userId_verify
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/settings:
+    get:
+      tags:
+      - Admin
+      summary: All limits and rules
+      operationId: get_api_admin_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Setting'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/settings/{key}:
+    put:
+      tags:
+      - Admin
+      summary: Change a limit or rule without redeploying
+      operationId: put_api_admin_settings_key
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSettingRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Setting'
+        '404':
+          description: Unknown setting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/services/{serviceId}/fee-rules:
+    get:
+      tags:
+      - Admin
+      summary: Fee rules of a service
+      operationId: get_api_admin_services_serviceId_fee_rules
+      parameters:
+      - name: serviceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeeRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    put:
+      tags:
+      - Admin
+      summary: Replace the fee rules of a service
+      operationId: put_api_admin_services_serviceId_fee_rules
+      parameters:
+      - name: serviceId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceRulesRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FeeRule'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/promotions:
+    get:
+      tags:
+      - Admin
+      summary: All promotions
+      operationId: get_api_admin_promotions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Promotion'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+    post:
+      tags:
+      - Admin
+      summary: Create a promotion (fee 0 for one biller)
+      operationId: post_api_admin_promotions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Promotion'
+        '409':
+          description: Another promotion in this period
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/promotions/{promotionId}:
+    delete:
+      tags:
+      - Admin
+      summary: Delete a promotion
+      operationId: delete_api_admin_promotions_promotionId
+      parameters:
+      - name: promotionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: OK
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/reports/daily:
+    get:
+      tags:
+      - Admin
+      summary: Payments, fees, commissions and failures per biller
+      operationId: get_api_admin_reports_daily
+      parameters:
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+  /api/admin/audit-log:
+    get:
+      tags:
+      - Admin
+      summary: Last 200 audit entries
+      operationId: get_api_admin_audit_log
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+        '401':
+          description: Not logged in
+        '403':
+          description: Wrong role
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  schemas:
+    Error:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: string
+    RegisterRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          example: 01012345678
+        password:
+          type: string
+          minLength: 8
+      required:
+      - fullName
+      - email
+      - phone
+      - password
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          example: sara@paylink.test
+        password:
+          type: string
+      required:
+      - email
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum:
+          - CUSTOMER
+          - AGENT
+          - SUPPORT
+          - ADMIN
+        message:
+          type: string
+        token:
+          type: string
+    User:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+          example: 01012345678
+        role:
+          type: string
+        verificationStatus:
+          type: string
+          enum:
+          - BASIC
+          - VERIFIED
+        createdAt:
+          type: string
+          format: date-time
+    CreateStaffRequest:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - AGENT
+          - SUPPORT
+          - ADMIN
+        account:
+          $ref: '#/components/schemas/RegisterRequest'
+      required:
+      - role
+      - account
+    WalletBalance:
+      type: object
+      properties:
+        walletId:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        available:
+          type: number
+          example: 350.0
+        held:
+          type: number
+          example: 350.0
+    LedgerEntry:
+      type: object
+      properties:
+        entryId:
+          type: integer
+          format: int64
+        walletId:
+          type: integer
+          format: int64
+        paymentId:
+          type: integer
+          format: int64
+        entryType:
+          type: string
+          enum:
+          - TOP_UP
+          - HOLD
+          - RELEASE
+          - CAPTURE
+          - COMMISSION
+          - REFUND
+        availableDelta:
+          type: number
+          example: 350.0
+        heldDelta:
+          type: number
+          example: 350.0
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    TopUpRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 350.0
+        cardToken:
+          type: string
+          description: Simulated. "tok_declined" is declined.
+          example: tok_demo
+        idempotencyKey:
+          type: string
+          maxLength: 100
+          description: Unique per request. Sending the same key again returns the first result.
+      required:
+      - amount
+      - cardToken
+      - idempotencyKey
+    AgentTopUpRequest:
+      type: object
+      properties:
+        customerEmail:
+          type: string
+        amount:
+          type: number
+          example: 350.0
+        idempotencyKey:
+          type: string
+          maxLength: 100
+          description: Unique per request. Sending the same key again returns the first result.
+      required:
+      - customerEmail
+      - amount
+      - idempotencyKey
+    Biller:
+      type: object
+      properties:
+        billerId:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+    CreateBillerRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          example: NETCO
+        name:
+          type: string
+      required:
+      - code
+      - name
+    UpdateBillerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+      required:
+      - name
+      - status
+    ServiceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        serviceType:
+          type: string
+          example: ELECTRICITY
+        inputLabel:
+          type: string
+          example: Meter number
+        inputPattern:
+          type: string
+          example: '[0-9]{6,14}'
+        minAmount:
+          type: number
+          example: 350.0
+        maxAmount:
+          type: number
+          example: 350.0
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+      required:
+      - name
+      - serviceType
+      - inputLabel
+      - inputPattern
+      - minAmount
+      - maxAmount
+      - status
+    Service:
+      type: object
+      properties:
+        serviceId:
+          type: integer
+          format: int64
+        billerId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        serviceType:
+          type: string
+          example: ELECTRICITY
+        inputLabel:
+          type: string
+          example: Meter number
+        inputPattern:
+          type: string
+          example: '[0-9]{6,14}'
+        minAmount:
+          type: number
+          example: 350.0
+        maxAmount:
+          type: number
+          example: 350.0
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+    BillInquiryRequest:
+      type: object
+      properties:
+        serviceId:
+          type: integer
+          format: int64
+        billReference:
+          type: string
+          example: '12345678'
+        amount:
+          type: number
+          example: 350.0
+          description: Only for services without a bill, such as mobile top-up
+      required:
+      - serviceId
+      - billReference
+    BillQuote:
+      type: object
+      properties:
+        billerName:
+          type: string
+        customerName:
+          type: string
+        billReference:
+          type: string
+        amount:
+          type: number
+          example: 350.0
+        fee:
+          type: number
+          example: 2.5
+        total:
+          type: number
+          example: 352.5
+    CreatePaymentRequest:
+      type: object
+      properties:
+        serviceId:
+          type: integer
+          format: int64
+        billReference:
+          type: string
+          example: '12345678'
+        amount:
+          type: number
+          example: 350.0
+        idempotencyKey:
+          type: string
+          maxLength: 100
+          description: Unique per request. Sending the same key again returns the first result.
+      required:
+      - serviceId
+      - billReference
+      - amount
+      - idempotencyKey
+    AgentPaymentRequest:
+      type: object
+      properties:
+        customerEmail:
+          type: string
+        serviceId:
+          type: integer
+          format: int64
+        billReference:
+          type: string
+          example: '12345678'
+        amount:
+          type: number
+          example: 350.0
+        idempotencyKey:
+          type: string
+          maxLength: 100
+          description: Unique per request. Sending the same key again returns the first result.
+      required:
+      - customerEmail
+      - serviceId
+      - billReference
+      - amount
+      - idempotencyKey
+    Payment:
+      type: object
+      properties:
+        paymentId:
+          type: integer
+          format: int64
+        reference:
+          type: string
+          example: PL-3F2A9C0D1E4B5A6F7C8D
+        serviceId:
+          type: integer
+          format: int64
+        billReference:
+          type: string
+        amount:
+          type: number
+          example: 350.0
+        fee:
+          type: number
+          example: 350.0
+        totalAmount:
+          type: number
+          example: 350.0
+        status:
+          type: string
+          enum:
+          - INITIATED
+          - REJECTED
+          - FUNDS_HELD
+          - SENT_TO_BILLER
+          - UNKNOWN
+          - COMPLETED
+          - FAILED
+          - REFUNDED
+        message:
+          type: string
+        billerReference:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PaymentDetails:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/Payment'
+        customerId:
+          type: integer
+          format: int64
+        agentId:
+          type: integer
+          format: int64
+        queryCount:
+          type: integer
+        nextQueryAt:
+          type: string
+          format: date-time
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              fromStatus:
+                type: string
+                enum:
+                - INITIATED
+                - REJECTED
+                - FUNDS_HELD
+                - SENT_TO_BILLER
+                - UNKNOWN
+                - COMPLETED
+                - FAILED
+                - REFUNDED
+              toStatus:
+                type: string
+                enum:
+                - INITIATED
+                - REJECTED
+                - FUNDS_HELD
+                - SENT_TO_BILLER
+                - UNKNOWN
+                - COMPLETED
+                - FAILED
+                - REFUNDED
+              detail:
+                type: string
+              actor:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+        attempts:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                enum:
+                - SUBMIT
+                - QUERY
+                - CALLBACK
+                - SETTLEMENT
+                - WATCHDOG
+              outcome:
+                type: string
+                enum:
+                - CONFIRMED
+                - REFUSED
+                - ACCEPTED
+                - UNKNOWN
+                - NOT_FOUND
+              responseCode:
+                type: string
+              responseMessage:
+                type: string
+              attemptedAt:
+                type: string
+                format: date-time
+    ReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+      required:
+      - reason
+    RefundRequest:
+      type: object
+      properties:
+        refundRequestId:
+          type: integer
+          format: int64
+        paymentId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPROVED
+          - REJECTED
+        decidedBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+    FraudBlock:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        blockedUntil:
+          type: string
+          format: date-time
+          description: Missing means until support unblocks
+        reason:
+          type: string
+        createdBy:
+          type: string
+    Commission:
+      type: object
+      properties:
+        commissionId:
+          type: integer
+          format: int64
+        paymentId:
+          type: integer
+          format: int64
+        agentId:
+          type: integer
+          format: int64
+        commissionRate:
+          type: number
+          example: 40
+        commissionAmount:
+          type: number
+          example: 1.0
+        createdAt:
+          type: string
+          format: date-time
+    Notification:
+      type: object
+      properties:
+        notificationId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        paymentReference:
+          type: string
+        channel:
+          type: string
+          enum:
+          - SMS
+          - PUSH
+          - EMAIL
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - SENT
+          - UNDELIVERED
+        attempts:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          format: date-time
+    TopUpNetCallback:
+      type: object
+      properties:
+        transactionId:
+          type: string
+        ticket:
+          type: string
+        status:
+          type: string
+          enum:
+          - success
+          - failed
+        reason:
+          type: string
+      required:
+      - transactionId
+      - status
+    FeeRuleRequest:
+      type: object
+      properties:
+        feeType:
+          type: string
+          enum:
+          - FIXED
+          - PERCENTAGE
+          - TIERED
+        feeValue:
+          type: number
+          example: 350.0
+        minFee:
+          type: number
+          example: 350.0
+        maxAmount:
+          type: number
+          example: 350.0
+          description: Upper end of a tier; leave out for the last tier
+      required:
+      - feeType
+      - feeValue
+    FeeRule:
+      type: object
+      properties:
+        feeRuleId:
+          type: integer
+          format: int64
+        serviceId:
+          type: integer
+          format: int64
+        feeType:
+          type: string
+          enum:
+          - FIXED
+          - PERCENTAGE
+          - TIERED
+        feeValue:
+          type: number
+          example: 350.0
+        minFee:
+          type: number
+          example: 350.0
+        maxAmount:
+          type: number
+          example: 350.0
+          description: Upper end of a tier; leave out for the last tier
+    ReplaceRulesRequest:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeRuleRequest'
+      required:
+      - rules
+    PromotionRequest:
+      type: object
+      properties:
+        billerId:
+          type: integer
+          format: int64
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+      required:
+      - billerId
+      - startDate
+      - endDate
+    Promotion:
+      type: object
+      properties:
+        promotionId:
+          type: integer
+          format: int64
+        billerId:
+          type: integer
+          format: int64
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+    Setting:
+      type: object
+      properties:
+        settingKey:
+          type: string
+          example: limit.daily.basic
+        settingValue:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+    UpdateSettingRequest:
+      type: object
+      properties:
+        value:
+          type: string
+      required:
+      - value
+    AuditEntry:
+      type: object
+      properties:
+        auditId:
+          type: integer
+          format: int64
+        actor:
+          type: string
+        action:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+        ledgerEntryId:
+          type: integer
+          format: int64
+        amount:
+          type: number
+          example: 350.0
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ReconciliationFile:
+      type: object
+      properties:
+        reportId:
+          type: integer
+          format: int64
+        billerCode:
+          type: string
+        businessDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - RECEIVED
+          - PROCESSED
+        uploadedBy:
+          type: string
+    ReconciliationReport:
+      type: object
+      properties:
+        file:
+          $ref: '#/components/schemas/ReconciliationFile'
+        totals:
+          type: object
+          additionalProperties:
+            type: integer
+        needsReview:
+          type: integer
+        records:
+          type: array
+          items:
+            type: object
+            properties:
+              paymentReference:
+                type: string
+              result:
+                type: string
+                enum:
+                - MATCHED
+                - RESOLVED_AS_COMPLETED
+                - RESOLVED_AS_FAILED
+                - WAITING_FOR_NEXT_FILE
+                - PAID_AT_BILLER_BUT_NOT_IN_PAYLINK
+                - MISSING_AT_BILLER
+                - AMOUNT_MISMATCH
+                - UNKNOWN_REFERENCE
+                - DUPLICATE_IN_FILE
+              needsReview:
+                type: boolean
+              paylinkStatus:
+                type: string
+              paylinkAmount:
+                type: number
+                example: 350.0
+              billerAmount:
+                type: number
+                example: 350.0
+              description:
+                type: string
+    DailyReport:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        completedPayments:
+          type: integer
+          format: int64
+        paidToBillers:
+          type: number
+          example: 350.0
+        feesEarned:
+          type: number
+          example: 350.0
+        commissionsPaid:
+          type: number
+          example: 350.0
+        perBiller:
+          type: array
+          items:
+            type: object
+            properties:
+              biller:
+                type: string
+              payments:
+                type: integer
+                format: int64
+              completed:
+                type: integer
+                format: int64
+              failed:
+                type: integer
+                format: int64
+              open:
+                type: integer
+                format: int64

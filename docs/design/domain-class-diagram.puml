@@ -1,0 +1,124 @@
+@startuml
+title PayLink - Domain classes
+hide empty members
+skinparam packageStyle rectangle
+left to right direction
+
+package accounts {
+  class User {
+    fullName
+    email
+    role : UserRole
+    verificationStatus
+    verify()
+  }
+  class Wallet {
+    currency
+    systemCode
+  }
+  class LedgerEntry {
+    entryType
+    availableDelta
+    heldDelta
+  }
+  User "1" -- "0..1" Wallet
+  Wallet "1" *-- "*" LedgerEntry
+  note bottom of Wallet : available = sum of availableDelta\nheld = sum of heldDelta
+}
+
+package catalog {
+  class Biller {
+    code
+    status
+  }
+  class BillerService {
+    inputLabel
+    inputPattern
+    minAmount
+    maxAmount
+  }
+  Biller "1" *-- "*" BillerService
+}
+
+package payment {
+  class Payment {
+    reference
+    amount
+    fee
+    totalAmount
+    idempotencyKey
+    apply(event)
+  }
+  abstract class PaymentState {
+    on(event) : PaymentStatus
+  }
+  class PaymentStatusChange
+  class PaymentAttempt
+  class RefundRequest
+  Payment ..> PaymentState : asks for next status
+  Payment "1" *-- "*" PaymentStatusChange
+  Payment "1" *-- "*" PaymentAttempt
+  Payment "1" -- "*" RefundRequest
+}
+
+package integration {
+  interface BillerAdapter {
+    inquireBill()
+    payBill()
+    queryPayment()
+    downloadSettlementFile()
+  }
+  class BillerAdapterFactory
+  class ElectroCoV2Adapter
+  class AquaCoAdapter
+  class TopUpNetAdapter
+  BillerAdapterFactory o-- BillerAdapter
+  BillerAdapter <|.. ElectroCoV2Adapter
+  BillerAdapter <|.. AquaCoAdapter
+  BillerAdapter <|.. TopUpNetAdapter
+}
+
+package fees {
+  interface FeeStrategy {
+    calculate()
+  }
+  class FeeRule
+  class Promotion
+  class Commission
+  FeeStrategy ..> FeeRule
+}
+
+package fraud {
+  interface FraudRule {
+    check()
+  }
+  class FraudBlock
+}
+
+package notification {
+  class Notification {
+    channel
+    status
+    attempts
+  }
+}
+
+package reconciliation {
+  class SettlementFile
+  class ReconciliationRecord {
+    result
+    needsReview
+  }
+  SettlementFile "1" *-- "*" ReconciliationRecord
+}
+
+User "1" -- "*" Payment : bill belongs to
+Wallet "1" -- "*" Payment : pays
+BillerService "1" -- "*" Payment
+Payment "0..1" -- "*" LedgerEntry
+Payment "1" -- "0..1" Commission
+BillerService "1" -- "*" FeeRule
+Biller "1" -- "*" Promotion
+User "1" -- "0..1" FraudBlock
+User "1" -- "*" Notification
+@enduml

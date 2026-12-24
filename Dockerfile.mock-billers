@@ -1,0 +1,13 @@
+# ElectroCo, AquaCo, TopUpNet and the SMS provider as one small server. It needs only the JDK.
+FROM eclipse-temurin:17-jdk AS build
+WORKDIR /build
+COPY src/test/java/com/paylink/mockbillers/MockBillerServer.java .
+RUN javac -d classes MockBillerServer.java
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+RUN useradd --system --no-create-home mock
+COPY --from=build /build/classes .
+USER mock
+EXPOSE 9090
+ENTRYPOINT ["java", "com.paylink.mockbillers.MockBillerServer"]

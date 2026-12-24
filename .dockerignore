@@ -1,0 +1,6 @@
+.git
+.github
+.settings
+target
+docs
+*.zip

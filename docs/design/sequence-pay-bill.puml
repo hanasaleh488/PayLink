@@ -1,0 +1,52 @@
+@startuml
+title PayLink - Pay a bill
+autonumber
+actor Customer
+participant PaymentController as API
+participant PaymentService as Service
+participant PaymentLifecycle as Life
+database PostgreSQL as DB
+participant BillerIntegrationService as Integration
+participant "ElectroCo" as Biller
+participant "OutboxRelay" as Relay
+queue RabbitMQ as MQ
+participant "Notification worker" as Notify
+
+Customer -> API : POST /api/payments (idempotency key)
+API -> Service : pay(command)
+Service -> Life : initiate(command)
+group transaction 1
+  Life -> DB : lock wallet row (FOR UPDATE)
+  Life -> DB : payment with this key already there?
+  Life -> Life : fee, fraud rules, balance
+  Life -> DB : ledger HOLD, status FUNDS_HELD, audit
+end
+Life --> Service : payment
+Service -> Life : beginSubmission(id)
+group transaction 2
+  Life -> DB : status SENT_TO_BILLER
+end
+note over Service, Biller : No transaction and no lock is open while the biller is called.
+Service -> Integration : payBill(biller, request)
+Integration -> Biller : signed request with unique reference
+alt confirmed
+  Biller --> Integration : SETTLED
+  Integration --> Service : CONFIRMED
+  Service -> Life : applyResult
+  group transaction 3
+    Life -> DB : COMPLETED, ledger CAPTURE, commission,\noutbox event
+  end
+  API --> Customer : 201 COMPLETED
+else no answer within 10 seconds
+  Integration --> Service : UNKNOWN
+  Service -> Life : applyResult
+  group transaction 3
+    Life -> DB : UNKNOWN, money stays held,\nnext query in 1 minute, outbox event
+  end
+  API --> Customer : 202 being processed
+end
+Relay -> DB : read outbox
+Relay -> MQ : payment event
+MQ -> Notify : payment event
+Notify -> Customer : SMS and push
+@enduml

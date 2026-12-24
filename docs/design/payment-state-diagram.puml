@@ -1,0 +1,17 @@
+@startuml
+title PayLink - Payment states (section 2.5)
+[*] --> INITIATED
+INITIATED --> FUNDS_HELD : checks pass and\nenough funds
+INITIATED --> REJECTED : check fails or\nfunds insufficient
+FUNDS_HELD --> SENT_TO_BILLER : request sent
+SENT_TO_BILLER --> COMPLETED : biller confirms
+SENT_TO_BILLER --> FAILED : biller refuses
+SENT_TO_BILLER --> UNKNOWN : no answer in time
+UNKNOWN --> COMPLETED : confirmed by callback,\nre-query or settlement file
+UNKNOWN --> FAILED : refused, or not found\nby reconciliation
+FAILED --> REFUNDED : hold released
+REJECTED --> [*]
+COMPLETED --> [*]
+REFUNDED --> [*]
+UNKNOWN : money stays held
+@enduml

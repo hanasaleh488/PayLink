@@ -1,0 +1,36 @@
+@startuml
+title PayLink - Refund a failed payment
+autonumber
+participant PaymentService as Service
+participant BillerIntegrationService as Integration
+participant AquaCo as Biller
+participant PaymentLifecycle as Life
+participant WalletService as Wallet
+database PostgreSQL as DB
+participant "OutboxRelay" as Relay
+participant "Notification worker" as Notify
+actor Customer
+
+note over Service : The payment is SENT_TO_BILLER and 202.50 EGP are held.
+Service -> Integration : payBill(AQUACO, 200.00)
+Integration -> Biller : XML PayBill
+Biller --> Integration : StatusCode 17
+Integration --> Service : REFUSED "amount is higher than the bill"
+Service -> Life : applyResult(REFUSED)
+group one transaction
+  Life -> DB : lock payment row
+  Life -> DB : status FAILED
+  Life -> Wallet : release(202.50)
+  Wallet -> DB : ledger RELEASE and audit record
+  Life -> DB : status REFUNDED
+  Life -> DB : outbox event payment.failed
+end
+Service --> Customer : REFUNDED with the reason
+Relay -> Notify : payment.failed (through RabbitMQ)
+Notify -> Customer : SMS with the reason
+note over Life, DB
+  If a second refusal arrives, the payment is already REFUNDED,
+  so the answer is ignored and written to the audit log.
+  A unique index also forbids a second RELEASE entry.
+end note
+@enduml

@@ -1,0 +1,264 @@
+@startuml
+' Generated from the database that the migrations V1 and V2 create.
+title PayLink - Database
+hide circle
+left to right direction
+
+entity audit_log {
+  * audit_id : bigint <<PK>>
+  --
+  * actor : varchar
+  * action : varchar
+  * entity_type : varchar
+  entity_id : varchar
+  ledger_entry_id : bigint <<FK>>
+  amount : numeric
+  * reason : varchar
+  * created_at : timestamptz
+}
+
+entity billers {
+  * biller_id : bigint <<PK>>
+  --
+  * code : varchar
+  * name : varchar
+  * status : varchar
+}
+
+entity commissions {
+  * commission_id : bigint <<PK>>
+  --
+  * payment_id : bigint <<FK>>
+  * agent_id : bigint <<FK>>
+  * commission_rate : numeric
+  * commission_amount : numeric
+  * created_at : timestamptz
+}
+
+entity fee_rules {
+  * fee_rule_id : bigint <<PK>>
+  --
+  * service_id : bigint <<FK>>
+  * fee_type : varchar
+  * fee_value : numeric
+  min_fee : numeric
+  max_amount : numeric
+}
+
+entity fraud_blocks {
+  * block_id : bigint <<PK>>
+  --
+  * user_id : bigint <<FK>>
+  blocked_until : timestamptz
+  * reason : varchar
+  * created_by : varchar
+  * created_at : timestamptz
+}
+
+entity ledger_entries {
+  * entry_id : bigint <<PK>>
+  --
+  * wallet_id : bigint <<FK>>
+  payment_id : bigint <<FK>>
+  * entry_type : varchar
+  * available_delta : numeric
+  * held_delta : numeric
+  * description : varchar
+  * created_at : timestamptz
+}
+
+entity notifications {
+  * notification_id : bigint <<PK>>
+  --
+  * event_id : varchar
+  * user_id : bigint <<FK>>
+  payment_reference : varchar
+  * channel : varchar
+  * message : varchar
+  * status : varchar
+  * attempts : integer
+  * next_attempt_at : timestamptz
+  * created_at : timestamptz
+  sent_at : timestamptz
+}
+
+entity outbox_events {
+  * outbox_id : bigint <<PK>>
+  --
+  * event_id : varchar
+  * event_type : varchar
+  * payload : text
+  * created_at : timestamptz
+  * next_attempt_at : timestamptz
+  published_at : timestamptz
+}
+
+entity payment_attempts {
+  * attempt_id : bigint <<PK>>
+  --
+  * payment_id : bigint <<FK>>
+  * source : varchar
+  * outcome : varchar
+  response_code : varchar
+  response_message : varchar
+  * attempted_at : timestamptz
+}
+
+entity payment_status_history {
+  * history_id : bigint <<PK>>
+  --
+  * payment_id : bigint <<FK>>
+  from_status : varchar
+  * to_status : varchar
+  detail : varchar
+  * actor : varchar
+  * created_at : timestamptz
+}
+
+entity payments {
+  * payment_id : bigint <<PK>>
+  --
+  * reference : varchar
+  * user_id : bigint <<FK>>
+  * payer_wallet_id : bigint <<FK>>
+  agent_id : bigint <<FK>>
+  * biller_id : bigint <<FK>>
+  * service_id : bigint <<FK>>
+  * bill_reference : varchar
+  * amount : numeric
+  * fee : numeric
+  * total_amount : numeric
+  * status : varchar
+  * idempotency_key : varchar
+  biller_reference : varchar
+  failure_reason : varchar
+  * query_count : integer
+  next_query_at : timestamptz
+  * created_at : timestamptz
+  * updated_at : timestamptz
+}
+
+entity promotions {
+  * promotion_id : bigint <<PK>>
+  --
+  * biller_id : bigint <<FK>>
+  * start_date : date
+  * end_date : date
+}
+
+entity reconciliation_records {
+  * reconciliation_id : bigint <<PK>>
+  --
+  * settlement_file_id : bigint <<FK>>
+  * payment_reference : varchar
+  * result : varchar
+  * needs_review : boolean
+  paylink_status : varchar
+  paylink_amount : numeric
+  biller_amount : numeric
+  * description : varchar
+  * created_at : timestamptz
+}
+
+entity refund_requests {
+  * refund_request_id : bigint <<PK>>
+  --
+  * payment_id : bigint <<FK>>
+  * user_id : bigint <<FK>>
+  * reason : varchar
+  * status : varchar
+  decided_by : varchar
+  * created_at : timestamptz
+  decided_at : timestamptz
+}
+
+entity services {
+  * service_id : bigint <<PK>>
+  --
+  * biller_id : bigint <<FK>>
+  * name : varchar
+  * service_type : varchar
+  * input_label : varchar
+  * input_pattern : varchar
+  * min_amount : numeric
+  * max_amount : numeric
+  * status : varchar
+}
+
+entity settlement_files {
+  * settlement_file_id : bigint <<PK>>
+  --
+  * biller_code : varchar
+  * business_date : date
+  * content : text
+  * status : varchar
+  * uploaded_by : varchar
+  * created_at : timestamptz
+  processed_at : timestamptz
+}
+
+entity system_settings {
+  * setting_key : varchar <<PK>>
+  --
+  * setting_value : varchar
+  * updated_at : timestamptz
+  * updated_by : varchar
+}
+
+entity topups {
+  * topup_id : bigint <<PK>>
+  --
+  * user_id : bigint <<FK>>
+  agent_id : bigint <<FK>>
+  * amount : numeric
+  * method : varchar
+  * idempotency_key : varchar
+  * created_at : timestamptz
+}
+
+entity users {
+  * user_id : bigint <<PK>>
+  --
+  * full_name : varchar
+  * email : varchar
+  phone : varchar
+  * password_hash : varchar
+  * role : varchar
+  * verification_status : varchar
+  * created_at : timestamptz
+}
+
+entity wallets {
+  * wallet_id : bigint <<PK>>
+  --
+  user_id : bigint <<FK>>
+  system_code : varchar
+  * currency : varchar
+  * status : varchar
+  * created_at : timestamptz
+}
+
+ledger_entries |o--o{ audit_log : ledger_entry_id
+payments ||--o{ commissions : payment_id
+users ||--o{ commissions : agent_id
+services ||--o{ fee_rules : service_id
+users ||--o{ fraud_blocks : user_id
+wallets ||--o{ ledger_entries : wallet_id
+payments |o--o{ ledger_entries : payment_id
+users ||--o{ notifications : user_id
+payments ||--o{ payment_attempts : payment_id
+payments ||--o{ payment_status_history : payment_id
+users ||--o{ payments : user_id
+wallets ||--o{ payments : payer_wallet_id
+users |o--o{ payments : agent_id
+billers ||--o{ payments : biller_id
+services ||--o{ payments : service_id
+billers ||--o{ promotions : biller_id
+settlement_files ||--o{ reconciliation_records : settlement_file_id
+payments ||--o{ refund_requests : payment_id
+users ||--o{ refund_requests : user_id
+billers ||--o{ services : biller_id
+users ||--o{ topups : user_id
+users |o--o{ topups : agent_id
+users |o--o{ wallets : user_id
+@enduml
