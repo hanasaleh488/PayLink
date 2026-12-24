@@ -1,80 +1,291 @@
-# PayLink
+# PayLink — Bill Payment & Digital Wallet Backend
 
-Bill payment and wallet backend: Java 17, Spring Boot 4.2, PostgreSQL, RabbitMQ.
+PayLink is a Java-based backend for paying utility bills and mobile services through a digital wallet. It connects to external billers, calculates service fees, processes payments, handles failed or delayed responses, and supports asynchronous notifications and reconciliation.
 
-## Run it with Docker
+<p align="left">
+  <img src="https://img.shields.io/badge/Java-17-orange?logo=openjdk&logoColor=white" alt="Java 17" />
+  <img src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 4.2.1" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/RabbitMQ-3.13-FF6600?logo=rabbitmq&logoColor=white" alt="RabbitMQ" />
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose" />
+</p>
 
-```bash
-git clone <repository> paylink && cd paylink
-docker compose up --build
+[![Build and Test](https://github.com/hanasaleh488/PayLink/actions/workflows/pipeline.yml/badge.svg)](https://github.com/hanasaleh488/PayLink/actions/workflows/pipeline.yml)
+
+## Contents
+
+- [Highlights](#highlights)
+- [Technology Stack](#technology-stack)
+- [Architecture Overview](#architecture-overview)
+- [Run with Docker Compose](#run-with-docker-compose-recommended)
+- [Demo Accounts](#demo-accounts)
+- [Try the Demo](#try-the-demo)
+- [Run Tests and Quality Checks](#run-tests-and-quality-checks)
+- [Project Structure](#project-structure)
+- [Documentation](#documentation)
+- [Configuration and Security](#configuration-and-security)
+- [Troubleshooting](#troubleshooting)
+
+## Highlights
+
+- Customer registration, authentication, and role-based access using JWT.
+- Digital wallet balance and transaction management.
+- Bill inquiry and payments for electricity, water, and mobile top-ups.
+- Integration adapters for external billers, with configurable mock-biller scenarios.
+- Configurable service fees and fee strategies.
+- Payment state handling for successful, rejected, delayed, and uncertain responses.
+- Refund handling for failed payments.
+- Asynchronous messaging with RabbitMQ and dedicated notification and reconciliation workers.
+- Database versioning with Flyway.
+- Automated tests, Checkstyle, JaCoCo coverage checks, and a GitHub Actions pipeline.
+- Docker Compose setup for running the complete local environment.
+
+## Technology Stack
+
+| Area | Technologies |
+|---|---|
+| Language | Java 17 |
+| Backend | Spring Boot 4.2.1, Spring MVC, Spring Security, Spring Data JPA |
+| Authentication | JWT (JJWT) |
+| Database | PostgreSQL 16, Flyway |
+| Messaging | RabbitMQ 3.13 |
+| API documentation | OpenAPI specification, Swagger UI |
+| Testing and quality | JUnit, Spring Boot Test, Checkstyle, JaCoCo |
+| Containers and CI/CD | Docker, Docker Compose, GitHub Actions |
+
+## Architecture Overview
+
+The application is split into an API/application service and background workers. PostgreSQL stores application data, RabbitMQ supports asynchronous processing, and the mock-biller service simulates external biller integrations.
+
+```mermaid
+flowchart LR
+    Client[Customer / API Client] --> API[PayLink REST API]
+    API --> DB[(PostgreSQL)]
+    API --> Biller[Mock Biller Service]
+    API --> MQ[(RabbitMQ)]
+    MQ --> Notify[Notification Worker]
+    MQ --> Reconcile[Reconciliation Worker]
+    Reconcile --> DB
+    Notify --> DB
 ```
 
-Open <http://localhost:8080>. The API document is at <http://localhost:8080/docs.html>.
+The Docker Compose environment starts these services:
 
-## Run it from Eclipse
+- `app` — REST API and payment processing.
+- `postgres` — persistent application database.
+- `rabbitmq` — message broker and management UI.
+- `mock-billers` — simulated external billers and failure scenarios.
+- `notification-worker` — processes notification events.
+- `reconciliation-worker` — handles settlement reconciliation tasks.
 
-You need Java 17 and PostgreSQL. No Docker and no RabbitMQ.
+## Run with Docker Compose (Recommended)
 
-1. **Import:** File, Import, Maven, Existing Maven Projects, choose this folder. Then right click the project, Maven, Update Project.
-2. **Database:** PostgreSQL must run on port 5432 with a database `paylink_db`, user `postgres`, password `123456`. For other values, set `DB_URL`, `DB_USER` and `DB_PASSWORD` in Run Configurations, Environment. Flyway creates the tables in the schema `paylink`.
-3. **Mock billers:** open `src/test/java`, `com.paylink.mockbillers`, right click `MockBillerServer`, Run As, Java Application.
-4. **PayLink:** right click `PaylinkApplication` in `src/main/java`, Run As, Java Application.
+### Prerequisites
 
-**Tests:** right click the project, Run As, JUnit Test. Tests only need the database. They use their own schema `paylink_test`.
+- Git
+- Docker Desktop with Docker Compose
 
-## Demo accounts
-
-All use the password `Paylink-demo-1`. They exist only if `DEMO_DATA` is `true`.
-
-| Email | Role | Wallet |
-|---|---|---|
-| sara@paylink.test | Customer | 1,000 EGP |
-| agent@paylink.test | Agent | 2,000 EGP |
-| support@paylink.test | Support | |
-| admin@paylink.test | Admin | |
-
-Electricity and water accept any number with 6 to 14 digits, for example `12345678`. The electricity bill is always 350 EGP and the water bill 180 EGP. Mobile top-up needs a number like `01012345678`.
-
-## Demo script
-
-| Show | How |
-|---|---|
-| A successful payment | As Sara, electricity, Show bill, Pay |
-| A failed payment that is refunded | As Sara, water, amount 200, Pay. The bill is only 180, so AquaCo refuses |
-| An asynchronous payment | As Sara, mobile top-up. The status changes when TopUpNet calls back |
-| A biller that is too slow | `curl -X POST "http://localhost:9090/control?target=ELECTROCO&mode=SLOW&delayMs=12000"`, then pay. After 10 seconds the payment is UNKNOWN and the money is held. Set `mode=OK`; one minute later it is COMPLETED |
-| SMS provider down | Same address with `target=MESSAGES&mode=DOWN` |
-| Reconciliation | As support, fetch the settlement file of today |
-
-Other modes: `REFUSE`, `LOST`, `DOWN`, `DOUBLE_CALLBACK`, `NO_CALLBACK`.
-
-## Checks
+### 1. Clone the repository
 
 ```bash
-./mvnw checkstyle:check      # lint
-./mvnw verify                # all tests and coverage, report in target/site/jacoco/index.html
-java scripts/LoadTest.java   # 100 payments per second for one minute, PayLink must be running
+git clone https://github.com/hanasaleh488/PayLink.git
+cd PayLink
 ```
 
-On Windows use `mvnw.cmd` instead of `./mvnw`.
+### 2. Configure environment variables (optional but recommended)
 
-## Where to find what
+The project includes `.env.example`. Copy it to `.env` and replace the example values with local development secrets.
 
-| | |
+**Windows PowerShell:**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux:**
+
+```bash
+cp .env.example .env
+```
+
+The Compose file has local-only fallback values, so the stack can also be started without creating `.env`. Do not reuse those fallback values outside a local demo environment.
+
+### 3. Build and start the services
+
+```bash
+docker compose up --build -d
+```
+
+Check the service status:
+
+```bash
+docker compose ps
+```
+
+Follow the application logs:
+
+```bash
+docker compose logs -f app
+```
+
+### 4. Open PayLink
+
+| Resource | URL |
 |---|---|
-| Requirements | [docs/requirements.md](docs/requirements.md) |
-| Diagrams (PlantUML) | [docs/design](docs/design) |
-| Decisions | [docs/adr](docs/adr) |
-| Quality analysis | [docs/quality-analysis.md](docs/quality-analysis.md) |
-| Design patterns | [docs/patterns.md](docs/patterns.md) |
-| ElectroCo v2 change | [docs/change-request-electroco-v2.md](docs/change-request-electroco-v2.md) |
-| Pipeline, deployment, rollback | [docs/pipeline.md](docs/pipeline.md) |
-| Deployment comparison | [docs/deployment-comparison.md](docs/deployment-comparison.md) |
-| Report and prompt log | [docs/report.md](docs/report.md), [docs/prompt-log.md](docs/prompt-log.md) |
+| Web interface | http://localhost:8080 |
+| API documentation (Swagger UI) | http://localhost:8080/docs.html |
+| OpenAPI specification | http://localhost:8080/openapi.yaml |
+| Application health | http://localhost:8080/actuator/health |
+| RabbitMQ management | http://localhost:15672 |
+| Mock-biller control endpoint | http://localhost:9090 |
 
-## If something does not work
+The API, RabbitMQ management page, and mock-biller control port are bound to localhost by the Compose configuration.
 
-- **`Connection refused` on port 5432:** PostgreSQL is not running.
-- **`password authentication failed`:** set `DB_PASSWORD` to your own password.
-- **"The biller cannot be reached":** `MockBillerServer` is not running.
-- **Port 8080 or 9090 is in use:** stop the other program, or stop the Docker stack before you start from Eclipse.
+### 5. Stop the environment
+
+```bash
+docker compose down
+```
+
+To remove the database volume as well (this permanently deletes local database data):
+
+```bash
+docker compose down -v
+```
+
+## Demo Accounts
+
+The Docker Compose configuration enables demo data. The following accounts are seeded for local demonstration:
+
+| Email | Role | Initial wallet balance |
+|---|---|---:|
+| `sara@paylink.test` | Customer | 1,000 EGP |
+| `agent@paylink.test` | Agent | 2,000 EGP |
+| `support@paylink.test` | Support | — |
+| `admin@paylink.test` | Admin | — |
+
+**Demo password for all accounts:** `Paylink-demo-1`
+
+These are demo-only credentials. Do not use them in a deployed or production environment.
+
+## Try the Demo
+
+The following scenarios are available with the included mock billers:
+
+| Scenario | Demo steps |
+|---|---|
+| Successful payment | Sign in as Sara, select electricity, inquire about the bill, then pay. |
+| Rejected payment and refund | Select water and submit an amount of 200 EGP. The mock water bill is 180 EGP, so the biller rejects the request and the payment flow demonstrates refund handling. |
+| Asynchronous mobile top-up | Submit a mobile top-up as Sara and observe the status update after the mock biller callback. |
+| Delayed biller response | Set ElectroCo to `SLOW`, submit a payment, and observe the temporary `UNKNOWN` state and held funds. Restore `OK` and allow the recovery process to complete. |
+| Notification provider unavailable | Set the mock message provider to `DOWN` and observe notification handling. |
+| Reconciliation | Sign in as Support and request the settlement file for the current day. |
+
+The mock-biller control service listens on port `9090`. For example, to simulate a slow ElectroCo response:
+
+```bash
+curl -X POST "http://localhost:9090/control?target=ELECTROCO&mode=SLOW&delayMs=12000"
+```
+
+Restore normal behavior after the test:
+
+```bash
+curl -X POST "http://localhost:9090/control?target=ELECTROCO&mode=OK"
+```
+
+Other supported mock modes include `REFUSE`, `LOST`, `DOWN`, `DOUBLE_CALLBACK`, and `NO_CALLBACK`.
+
+## Run Tests and Quality Checks
+
+The project includes a Maven Wrapper, so a separate Maven installation is not required.
+
+**Windows:**
+
+```powershell
+.\mvnw.cmd clean verify
+.\mvnw.cmd checkstyle:check
+```
+
+**macOS / Linux:**
+
+```bash
+chmod +x mvnw
+./mvnw clean verify
+./mvnw checkstyle:check
+```
+
+`verify` runs the test lifecycle and generates the JaCoCo report. The build enforces a minimum 70% line coverage threshold for the configured domain logic.
+
+After a successful verification, open:
+
+```text
+target/site/jacoco/index.html
+```
+
+The repository also includes a load-test helper. Start the application before running it:
+
+```bash
+java scripts/LoadTest.java
+```
+
+The helper is configured to send 100 payments per second for one minute. Run it only against a local test environment.
+
+## Project Structure
+
+```text
+PayLink/
+├── .github/workflows/       # GitHub Actions pipeline
+├── docs/                    # Requirements, diagrams, decisions, reports
+│   ├── adr/                 # Architecture Decision Records
+│   └── design/              # PlantUML diagrams
+├── scripts/                 # Deployment, rollback, and load-test helpers
+├── src/
+│   ├── main/                 # Application source and resources
+│   └── test/                 # Unit and integration tests
+├── .env.example              # Example local environment configuration
+├── Dockerfile                # PayLink application image
+├── Dockerfile.mock-billers   # Mock-biller image
+├── docker-compose.yml        # Local multi-service environment
+├── pom.xml                   # Maven dependencies and build configuration
+└── README.md
+```
+
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Requirements](docs/requirements.md) | Functional and non-functional requirements |
+| [Design diagrams](docs/design/) | PlantUML use-case, class, database, sequence, and state diagrams |
+| [Architecture decisions](docs/adr/) | Architecture Decision Records |
+| [Design patterns](docs/patterns.md) | Patterns used in the project |
+| [Quality analysis](docs/quality-analysis.md) | Code quality and testing analysis |
+| [Pipeline](docs/pipeline.md) | CI/CD pipeline and deployment process |
+| [Deployment comparison](docs/deployment-comparison.md) | Deployment approach comparison |
+| [Change request](docs/change-request-electroco-v2.md) | ElectroCo API v2 change |
+| [Project report](docs/report.md) | Project report |
+| [Prompt log](docs/prompt-log.md) | Development prompt log |
+
+## Configuration and Security
+
+- Keep real credentials in your local `.env` file or your deployment secret manager.
+- `.env` is excluded from Git by `.gitignore`; commit `.env.example` only with placeholder values.
+- Change all demo and fallback secrets before using the application in any shared environment.
+- Never commit access tokens, private keys, database passwords, or production credentials.
+
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Port `8080` is already in use | Stop the other application using the port, or change the published port in `docker-compose.yml`. |
+| Port `9090` is already in use | Stop the other process using the mock-biller port. |
+| PostgreSQL is not healthy | Check `docker compose logs postgres` and `docker compose ps`. |
+| Application cannot reach a biller | Check that `mock-billers` is running and inspect `docker compose logs mock-billers`. |
+| Application startup fails | Inspect `docker compose logs app` and verify the environment configuration. |
+| Need a clean local database | Run `docker compose down -v` and then start the stack again. This deletes persisted local data. |
+
+## Author
+
+**Hana Alaaeldin Saleh**
+
+- GitHub: [@hanasaleh488](https://github.com/hanasaleh488)
+- Project: [PayLink Repository](https://github.com/hanasaleh488/PayLink)
